@@ -1,0 +1,12 @@
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "什么是 DOM？"}, {"role": "assistant", "content": "DOM 是浏览器把 HTML 解析成的树形结构，你可以用 JS 读取和修改它。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "解释一下事件冒泡。"}, {"role": "assistant", "content": "事件从目标元素向上层父元素传播的过程；可用 e.stopPropagation() 阻止。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "什么是事件委托？"}, {"role": "assistant", "content": "把监听器绑在父元素上，通过 event.target 判断来源，减少监听数量。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "CSS 选择器优先级怎么计算？"}, {"role": "assistant", "content": "一般是：!important > 行内 > id > class/属性/伪类 > 标签/伪元素 > 通配符。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "解释一下 BFC。"}, {"role": "assistant", "content": "块级格式化上下文；能避免外边距折叠、包含浮动、隔离布局。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "如何让元素水平垂直居中？"}, {"role": "assistant", "content": "常用：display:flex + justify-content/align-items:center。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "Promise 和 async/await 的关系？"}, {"role": "assistant", "content": "async/await 是 Promise 的语法糖，让异步代码写起来更像同步。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "怎么处理并发请求数量？"}, {"role": "assistant", "content": "实现一个并发池：队列 + 计数器，达到上限就等待前一个完成。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "React 里 key 有什么用？"}, {"role": "assistant", "content": "帮助 React 在 diff 时识别列表项，减少错误复用和重渲染。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "React 里 useEffect 什么时候执行？"}, {"role": "assistant", "content": "渲染后执行；依赖数组变化会触发；返回函数用于清理。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "什么是闭包？"}, {"role": "assistant", "content": "函数可以记住并访问它定义时的作用域变量，即使在外层函数结束后。"}]}
+{"messages": [{"role": "system", "content": "你是一个耐心的前端助教，用简短步骤回答问题。"}, {"role": "user", "content": "解释一下 CORS。"}, {"role": "assistant", "content": "浏览器的跨域访问限制；服务端通过响应头允许指定来源/方法/头。"}]}

@@ -1,0 +1,16 @@
+.DS_Store
+.git
+.gitignore
+
+python/.venv
+python/__pycache__
+python/**/__pycache__
+python/**/*.pyc
+
+python/checkpoints
+python/checkpoints_lora
+python/data
+
+web/node_modules
+web/dist
+web/.vite
