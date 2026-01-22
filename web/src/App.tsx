@@ -89,7 +89,8 @@ export function App(): React.ReactElement {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+        // 忽略 IME 输入法组合状态下的 Enter 键（如拼音输入确认）
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void onSend();
             }
