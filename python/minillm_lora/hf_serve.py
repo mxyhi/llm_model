@@ -19,6 +19,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStream
 from transformers import PreTrainedTokenizerBase
 
 from minillm.types import ChatMessage
+from minillm.mcp_tools import McpToolRunner
+from minillm.tool_calling import chat_with_mcp_tools
 
 
 def _detect_device() -> torch.device:
@@ -48,6 +50,7 @@ class ApiChatMessage(BaseModel):
 class ChatCompletionsRequest(BaseModel):
     messages: list[ApiChatMessage] = Field(min_length=1)
     stream: bool = True
+    use_tools: bool = True
     max_tokens: int = Field(default=256, ge=1, le=2048)
     temperature: float = Field(default=0.8, gt=0.0, le=2.0)
     top_k: int | None = Field(default=40, ge=1, le=256)
@@ -109,8 +112,51 @@ async def chat_completions(req: ChatCompletionsRequest, request: Request):
     tokenizer = cast(PreTrainedTokenizerBase, request.app.state.tokenizer)
     model = cast(torch.nn.Module, request.app.state.model)
     device = cast(torch.device, request.app.state.device)
+    mcp = cast(McpToolRunner | None, getattr(request.app.state, "mcp", None))
 
     messages = [ChatMessage(role=m.role, content=m.content) for m in req.messages]
+
+    if mcp is not None and req.use_tools:
+        def generate_once(msgs: list[ChatMessage]) -> str:
+            prompt = tokenizer.apply_chat_template(
+                [{"role": m.role, "content": m.content} for m in msgs],
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+            inputs = tokenizer(prompt, return_tensors="pt", add_special_tokens=False)
+            inputs = {k: v.to(device) for k, v in inputs.items()}
+
+            torch.manual_seed(req.seed)
+            out = model.generate(
+                **inputs,
+                max_new_tokens=req.max_tokens,
+                do_sample=True,
+                temperature=req.temperature,
+                top_k=req.top_k,
+                eos_token_id=tokenizer.eos_token_id,
+            )
+            prompt_len = int(inputs["input_ids"].shape[1])
+            new_ids = out[0, prompt_len:]
+            return tokenizer.decode(new_ids, skip_special_tokens=True)
+
+        text = await chat_with_mcp_tools(
+            mcp=mcp,
+            messages=messages,
+            generate_once=generate_once,
+            tools_prompt_max_chars=6000,
+        )
+
+        if not req.stream:
+            return {"text": text}
+
+        def sse_with_text() -> object:
+            chunk_size = 64
+            for i in range(0, len(text), chunk_size):
+                chunk = text[i : i + chunk_size]
+                yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(sse_with_text(), media_type="text/event-stream")
     streamer, thread = _start_generation(tokenizer=tokenizer, model=model, device=device, messages=messages, req=req)
 
     if not req.stream:
@@ -160,10 +206,19 @@ def _main() -> None:
         default="http://127.0.0.1:5173,http://localhost:5173",
         help="Comma-separated allowed CORS origins for the web UI",
     )
+    parser.add_argument(
+        "--mcp-config",
+        type=str,
+        default=None,
+        help="Optional MCP config (mcp.json) to enable tool calling",
+    )
     args = parser.parse_args()
 
     allowed_origins = [o.strip() for o in args.cors.split(",") if o.strip()]
+
     app = create_app(base_model=args.base_model, adapter=args.adapter, allowed_origins=allowed_origins)
+    if args.mcp_config is not None:
+        app.state.mcp = McpToolRunner.from_config_file(args.mcp_config)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
