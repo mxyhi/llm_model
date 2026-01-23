@@ -12,6 +12,7 @@ python/checkpoints/
 python/checkpoints_lora/
 python/data/*.bin
 python/data/*.pt
+python/data/downloads/
 
 # Node / Vite
 web/node_modules/

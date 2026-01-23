@@ -16,3 +16,17 @@ class ChatMessage:
 class ChatExample:
     messages: tuple[ChatMessage, ...]
 
+
+@dataclass(frozen=True, slots=True)
+class PreferenceExample:
+    """
+    Pairwise preference data for alignment.
+
+    prompt: conversation history without the final assistant message.
+    chosen/rejected: two candidate assistant completions (strings).
+    """
+
+    prompt: tuple[ChatMessage, ...]
+    chosen: str
+    rejected: str
+

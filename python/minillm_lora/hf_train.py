@@ -41,6 +41,9 @@ class TrainCliArgs:
     batch_size: int
     grad_accum: int
     lr: float
+    warmup_ratio: float
+    lr_scheduler: str
+    group_by_length: bool
     seed: int
     lora_r: int
     lora_alpha: int
@@ -67,6 +70,18 @@ def _parse_args() -> TrainCliArgs:
     parser.add_argument("--batch-size", type=int, default=1, help="per-device train batch size")
     parser.add_argument("--grad-accum", type=int, default=8, help="gradient accumulation steps")
     parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--warmup-ratio", type=float, default=0.0)
+    parser.add_argument(
+        "--lr-scheduler",
+        type=str,
+        default="constant",
+        help="One of: constant, linear, cosine, cosine_with_restarts, polynomial",
+    )
+    parser.add_argument(
+        "--group-by-length",
+        action="store_true",
+        help="Reduce padding by grouping samples of similar lengths (more useful with batch_size>1).",
+    )
     parser.add_argument("--seed", type=int, default=42)
 
     parser.add_argument("--lora-r", type=int, default=16)
@@ -93,6 +108,8 @@ def _normalize_lora_hparams(args: TrainCliArgs) -> LoraHyperParams:
 
 def _load_tokenizer(base_model: str) -> PreTrainedTokenizerBase:
     tokenizer = AutoTokenizer.from_pretrained(base_model)
+    if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
+        tokenizer.pad_token = tokenizer.eos_token
     # 为了更安全地截断长对话：从左侧截断，尽量保留末尾（assistant 输出区域）
     tokenizer.truncation_side = "left"
     return tokenizer
@@ -129,6 +146,9 @@ def _build_training_args(args: TrainCliArgs, out_dir: Path) -> TrainingArguments
         per_device_train_batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
+        warmup_ratio=args.warmup_ratio,
+        lr_scheduler_type=args.lr_scheduler,
+        group_by_length=args.group_by_length,
         logging_steps=5,
         save_steps=max(1, args.max_steps // 2),
         save_total_limit=2,
