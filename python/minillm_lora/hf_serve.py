@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 import threading
 from pathlib import Path
 from typing import Literal
@@ -19,7 +21,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStream
 from transformers import PreTrainedTokenizerBase
 
 from minillm.types import ChatMessage
-from minillm.mcp_tools import McpToolRunner
+from minillm.mcp_tools import McpServer, McpStdioServer, McpToolRunner, load_mcp_servers
 from minillm.tool_calling import chat_with_mcp_tools
 
 
@@ -212,13 +214,37 @@ def _main() -> None:
         default=None,
         help="Optional MCP config (mcp.json) to enable tool calling",
     )
+    parser.add_argument(
+        "--mcp-builtin-time",
+        action="store_true",
+        help="Enable built-in MCP tool: builtin_time.time_now (current time to seconds)",
+    )
     args = parser.parse_args()
 
     allowed_origins = [o.strip() for o in args.cors.split(",") if o.strip()]
 
     app = create_app(base_model=args.base_model, adapter=args.adapter, allowed_origins=allowed_origins)
+
+    servers: dict[str, McpServer] = {}
     if args.mcp_config is not None:
-        app.state.mcp = McpToolRunner.from_config_file(args.mcp_config)
+        servers.update(load_mcp_servers(args.mcp_config))
+    if args.mcp_builtin_time:
+        pkg_root = Path(__file__).resolve().parent.parent
+        existing_pythonpath = os.environ.get("PYTHONPATH")
+        pythonpath = str(pkg_root) if not existing_pythonpath else f"{pkg_root}{os.pathsep}{existing_pythonpath}"
+        servers.setdefault(
+            "builtin_time",
+            McpStdioServer(
+                type="stdio",
+                name="builtin_time",
+                command=sys.executable,
+                args=["-m", "minillm.mcp_builtin_time_server"],
+                env={"PYTHONPATH": pythonpath},
+            ),
+        )
+
+    if servers:
+        app.state.mcp = McpToolRunner(servers=servers)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 

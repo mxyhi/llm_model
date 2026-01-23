@@ -50,6 +50,25 @@ source .venv/bin/activate
 python -m minillm.serve --checkpoint checkpoints/demo
 ```
 
+### 3.1) （可选）启用 MCP 工具调用（含内置“当前时间”工具）
+
+本项目支持通过 **MCP (Model Context Protocol)** 让模型在对话中调用外部工具（由服务端注入工具列表提示词，并解析模型输出的 `<tool_call>...</tool_call>` 来执行）。
+
+启用方式：
+
+```bash
+cd python
+source .venv/bin/activate
+
+# 启用内置时间工具：builtin_time.time_now（返回到秒）
+python -m minillm.serve --checkpoint checkpoints/demo --mcp-builtin-time
+
+# 或：加载你的 mcp.json 来接入外部 MCP server
+python -m minillm.serve --checkpoint checkpoints/demo --mcp-config /path/to/mcp.json
+```
+
+调用 `/v1/chat/completions` 时保持 `use_tools=true`（默认即为 true）即可。
+
 默认地址：
 - `http://127.0.0.1:8000/health`
 - `http://127.0.0.1:8000/v1/chat/completions`

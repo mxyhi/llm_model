@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -14,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from .checkpoint import load_checkpoint
 from .generate import full_chat_completion_text, stream_chat_completion
-from .mcp_tools import McpToolRunner
+from .mcp_tools import McpStdioServer, McpToolRunner, McpServer, load_mcp_servers
 from .tool_calling import chat_with_mcp_tools
 from .types import ChatMessage
 
@@ -50,13 +52,30 @@ def create_app(
     checkpoint: str | Path,
     allowed_origins: list[str],
     mcp_config: str | Path | None = None,
+    enable_builtin_time_tool: bool = False,
 ) -> FastAPI:
     device = _detect_device()
     model, tokenizer, model_cfg = load_checkpoint(checkpoint, device=device)
 
-    mcp: McpToolRunner | None = None
+    servers: dict[str, McpServer] = {}
     if mcp_config is not None:
-        mcp = McpToolRunner.from_config_file(mcp_config)
+        servers.update(load_mcp_servers(mcp_config))
+    if enable_builtin_time_tool:
+        pkg_root = Path(__file__).resolve().parent.parent
+        existing_pythonpath = os.environ.get("PYTHONPATH")
+        pythonpath = str(pkg_root) if not existing_pythonpath else f"{pkg_root}{os.pathsep}{existing_pythonpath}"
+        servers.setdefault(
+            "builtin_time",
+            McpStdioServer(
+                type="stdio",
+                name="builtin_time",
+                command=sys.executable,
+                args=["-m", "minillm.mcp_builtin_time_server"],
+                env={"PYTHONPATH": pythonpath},
+            ),
+        )
+
+    mcp: McpToolRunner | None = McpToolRunner(servers=servers) if servers else None
 
     app = FastAPI(title="miniLLM API", version="0.1.0")
     app.add_middleware(
@@ -153,10 +172,20 @@ def _main() -> None:
         default=None,
         help="Optional MCP config (mcp.json) to enable tool calling",
     )
+    parser.add_argument(
+        "--mcp-builtin-time",
+        action="store_true",
+        help="Enable built-in MCP tool: builtin_time.time_now (current time to seconds)",
+    )
     args = parser.parse_args()
 
     allowed_origins = [o.strip() for o in args.cors.split(",") if o.strip()]
-    app = create_app(checkpoint=args.checkpoint, allowed_origins=allowed_origins, mcp_config=args.mcp_config)
+    app = create_app(
+        checkpoint=args.checkpoint,
+        allowed_origins=allowed_origins,
+        mcp_config=args.mcp_config,
+        enable_builtin_time_tool=args.mcp_builtin_time,
+    )
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
